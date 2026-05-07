@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vucar LOS</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Điều hướng chính">
+        <div class="brand">
+          <div class="brand-mark">V</div>
+          <div>
+            <strong>Vucar LOS</strong>
+            <span>Loan Operating System</span>
+          </div>
+        </div>
+
+        <nav class="nav-list" aria-label="Khu vực làm việc">
+          <button class="nav-item active" data-view="overview" type="button">
+            <span class="nav-icon" aria-hidden="true">▦</span>
+            <span>Tổng quan</span>
+          </button>
+          <button class="nav-item" data-view="dealers" type="button">
+            <span class="nav-icon" aria-hidden="true">◫</span>
+            <span>Đại lý</span>
+          </button>
+          <button class="nav-item" data-view="loans" type="button">
+            <span class="nav-icon" aria-hidden="true">▤</span>
+            <span>Khoản vay</span>
+          </button>
+          <button class="nav-item" data-view="addLoan" type="button">
+            <span class="nav-icon" aria-hidden="true">＋</span>
+            <span>Thêm khoản vay</span>
+          </button>
+          <button class="nav-item" data-view="collections" type="button">
+            <span class="nav-icon" aria-hidden="true">◷</span>
+            <span>Thu hồi nợ</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-card">
+          <span class="label">Quy trình hôm nay</span>
+          <strong id="sidebarFocus">0 hồ sơ cần xử lý</strong>
+          <small>Ưu tiên khoản vay quá hạn và đại lý rủi ro cao.</small>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">Vucar Dealership Financing</p>
+            <h1 id="pageTitle">Tổng quan</h1>
+          </div>
+          <div class="topbar-actions">
+            <label class="search-box">
+              <span>Tìm</span>
+              <input id="globalSearch" type="search" placeholder="Đại lý, mã khoản vay, PIC..." />
+            </label>
+            <button class="primary-button" id="syncSheet" type="button"><span class="button-icon">↻</span>Đồng bộ Google Sheets</button>
+            <button class="ghost-button" id="exportDatabase" type="button"><span class="button-icon">⇩</span>Xuất database</button>
+            <button class="ghost-button" id="resetData" type="button"><span class="button-icon">↺</span>Khôi phục dữ liệu mẫu</button>
+          </div>
+        </header>
+        <div class="sync-strip" id="syncStatus">Dữ liệu mẫu đang được sử dụng.</div>
+
+        <section class="view active" id="overview-view" aria-labelledby="pageTitle">
+          <div class="metric-grid" id="metricGrid"></div>
+
+          <div class="dashboard-grid">
+            <section class="panel wide">
+              <div class="panel-header">
+                <div>
+                  <h2><span class="heading-icon">▥</span>Doanh số giải ngân theo tháng</h2>
+                  <p>Hiển thị trong năm 2026.</p>
+                </div>
+              </div>
+              <div class="chart-bars" id="disbursementChart"></div>
+            </section>
+
+            <section class="panel wide">
+              <div class="panel-header">
+                <div>
+                  <h2><span class="heading-icon">◌</span>Lãi dự kiến thu theo tháng</h2>
+                  <p>Dựa trên dư nợ gốc, lãi suất năm và tháng đáo hạn.</p>
+                </div>
+              </div>
+              <div class="chart-bars" id="interestChart"></div>
+            </section>
+
+            <section class="panel wide">
+              <div class="panel-header">
+                <div>
+                  <h2><span class="heading-icon">◫</span>Tóm tắt dư nợ theo đại lý</h2>
+                  <p>Xếp hạng đại lý theo dư nợ đang active.</p>
+                </div>
+              </div>
+              <div class="dealer-debt-list" id="dealerDebtSummary"></div>
+            </section>
+
+            <section class="panel wide">
+              <div class="panel-header">
+                <div>
+                  <h2><span class="heading-icon">!</span>Danh sách ưu tiên</h2>
+                  <p>Các hồ sơ cần đội vận hành xử lý trước.</p>
+                </div>
+                <button class="text-button" data-view-jump="collections" type="button"><span class="button-icon">→</span>Mở thu hồi nợ</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Khoản vay</th>
+                      <th>Đại lý</th>
+                      <th>Dư nợ</th>
+                      <th>Trạng thái</th>
+                      <th>Ngày trễ</th>
+                      <th>PIC</th>
+                    </tr>
+                  </thead>
+                  <tbody id="priorityTable"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="dealers-view" aria-labelledby="pageTitle">
+          <div class="workspace-grid">
+            <section class="panel form-panel">
+              <div class="panel-header compact">
+                <h2><span class="heading-icon">◫</span><span id="dealerFormTitle">Thông tin đại lý</span></h2>
+                <p id="dealerFormHint">Tạo mới hoặc cập nhật thông tin đại lý hiện tại.</p>
+              </div>
+              <form id="dealerForm" class="form-grid">
+                <input type="hidden" id="dealerId" />
+                <label>
+                  Tên đại lý
+                  <input id="dealerName" required placeholder="VD: Auto Minh Phát" />
+                </label>
+                <label>
+                  Tỉnh / thành
+                  <input id="dealerCity" required placeholder="TP. Hồ Chí Minh" />
+                </label>
+                <label>
+                  Người liên hệ
+                  <input id="dealerContact" required placeholder="Nguyễn Văn An" />
+                </label>
+                <label>
+                  Số điện thoại
+                  <input id="dealerPhone" required placeholder="090..." />
+                </label>
+                <label>
+                  Hạn mức tín dụng
+                  <input id="dealerLimit" required inputmode="numeric" data-money-input />
+                </label>
+                <label>
+                  Mức rủi ro
+                  <select id="dealerRisk">
+                    <option value="Thấp">Thấp</option>
+                    <option value="Trung bình">Trung bình</option>
+                    <option value="Cao">Cao</option>
+                  </select>
+                </label>
+                <div class="form-actions">
+                  <button class="primary-button" type="submit"><span class="button-icon">✓</span>Lưu đại lý</button>
+                  <button class="ghost-button" id="clearDealerForm" type="button"><span class="button-icon">＋</span>Tạo mới</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="panel list-panel">
+              <div class="panel-header">
+                <div>
+                  <h2><span class="heading-icon">▤</span>Danh sách đại lý</h2>
+                  <p>Theo dõi hạn mức, dư nợ và rủi ro vận hành.</p>
+                </div>
+              </div>
+              <div class="dealer-list" id="dealerList"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="addLoan-view" aria-labelledby="pageTitle">
+          <div class="single-workspace">
+            <section class="panel form-panel centered-form">
+              <div class="panel-header compact">
+                <h2><span class="heading-icon">＋</span><span id="loanFormTitle">Giải ngân khoản vay mới</span></h2>
+                <p id="loanFormHint">Nhập khoản vay mới hoặc cập nhật khoản vay đang có.</p>
+              </div>
+              <form id="loanForm" class="form-grid">
+                <input type="hidden" id="loanId" />
+                <label>
+                  Mã khoản vay
+                  <input id="loanCode" placeholder="Tự tạo nếu bỏ trống" />
+                </label>
+                <label>
+                  Số hợp đồng
+                  <input id="loanContractNo" placeholder="VD: 08/HĐTMTS" />
+                </label>
+                <label>
+                  Đại lý
+                  <select id="loanDealer" required></select>
+                </label>
+                <label>
+                  Sản phẩm vay
+                  <input id="loanProduct" placeholder="Buying used car" />
+                </label>
+                <label>
+                  Xe / tài sản bảo đảm
+                  <input id="loanVehicle" required placeholder="Toyota Vios 2021" />
+                </label>
+                <label>
+                  Số tiền giải ngân
+                  <input id="loanPrincipal" required inputmode="numeric" data-money-input />
+                </label>
+                <label>
+                  Lãi suất năm (%)
+                  <input id="loanRate" required type="number" min="0" max="60" step="0.1" />
+                </label>
+                <label>
+                  Ngày giải ngân
+                  <input id="loanDisbursementDate" required type="date" />
+                </label>
+                <label>
+                  Ngày đáo hạn
+                  <input id="loanDueDate" required type="date" />
+                </label>
+                <label>
+                  PIC
+                  <input id="loanPic" placeholder="Người phụ trách" />
+                </label>
+                <label>
+                  Trạng thái
+                  <select id="loanStatus">
+                    <option value="Đang hoạt động">Đang hoạt động</option>
+                    <option value="Cần theo dõi">Cần theo dõi</option>
+                    <option value="Quá hạn">Quá hạn</option>
+                    <option value="Tất toán">Tất toán</option>
+                  </select>
+                </label>
+                <label id="actualInterestField" class="conditional-field">
+                  Lãi thực thu
+                  <input id="loanActualInterest" inputmode="numeric" data-money-input />
+                </label>
+                <label>
+                  Ghi chú giải ngân
+                  <textarea id="loanNote" rows="3" placeholder="Thông tin bổ sung cho khoản vay"></textarea>
+                </label>
+                <div class="form-actions">
+                  <button class="primary-button" type="submit"><span class="button-icon">✓</span>Lưu vào database</button>
+                  <button class="ghost-button" id="clearLoanForm" type="button"><span class="button-icon">＋</span>Tạo mới</button>
+                </div>
+              </form>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="loans-view" aria-labelledby="pageTitle">
+          <div class="single-workspace">
+            <section class="panel list-panel">
+              <div class="panel-header">
+                <div>
+                  <h2><span class="heading-icon">▤</span>Danh mục khoản vay</h2>
+                  <p>Dữ liệu đã merge từ Google Sheets và database nội bộ.</p>
+                </div>
+                <button class="ghost-button" id="clearLoanFilters" type="button"><span class="button-icon">×</span>Xóa bộ lọc</button>
+              </div>
+              <div class="filter-bar">
+                <label>
+                  Trạng thái
+                  <select id="loanStatusFilter">
+                    <option value="Tất cả">Tất cả</option>
+                    <option value="Đang hoạt động">Đang hoạt động</option>
+                    <option value="Cần theo dõi">Cần theo dõi</option>
+                    <option value="Quá hạn">Quá hạn</option>
+                    <option value="Tất toán">Tất toán</option>
+                  </select>
+                </label>
+                <label>
+                  Nguồn
+                  <select id="loanSourceFilter">
+                    <option value="Tất cả">Tất cả</option>
+                    <option value="sheet">Sheet</option>
+                    <option value="internal">Database</option>
+                  </select>
+                </label>
+                <label>
+                  Đại lý
+                  <select id="loanDealerFilter"></select>
+                </label>
+                <label>
+                  Từ ngày đáo hạn
+                  <input id="loanDueFromFilter" type="date" />
+                </label>
+                <label>
+                  Đến ngày đáo hạn
+                  <input id="loanDueToFilter" type="date" />
+                </label>
+                <label>
+                  Gốc tối thiểu
+                  <input id="loanMinPrincipalFilter" inputmode="numeric" data-money-input />
+                </label>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã</th>
+                      <th>Đại lý</th>
+                      <th>Tài sản</th>
+                      <th>Gốc</th>
+                      <th>Đáo hạn</th>
+                      <th>Trạng thái</th>
+                      <th>Nguồn</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="loanTable"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="collections-view" aria-labelledby="pageTitle">
+          <div class="content-grid">
+            <section class="panel wide">
+              <div class="panel-header">
+                <div>
+                  <h2><span class="heading-icon">◷</span>Hỗ trợ thu hồi nợ</h2>
+                  <p>Nhắc thu nợ theo mốc 7 ngày, 3 ngày, đúng ngày và hồ sơ quá hạn.</p>
+                </div>
+              </div>
+              <div class="reminder-grid" id="reminderBoard"></div>
+              <div class="collection-board" id="collectionBoard"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header compact">
+                <h2><span class="heading-icon">✎</span>Cập nhật hồ sơ</h2>
+              </div>
+              <form id="collectionForm" class="form-grid">
+                <label>
+                  Khoản vay
+                  <select id="collectionLoan"></select>
+                </label>
+                <label>
+                  Kết quả liên hệ
+                  <select id="collectionOutcome">
+                    <option value="Đã cam kết thanh toán">Đã cam kết thanh toán</option>
+                    <option value="Cần gọi lại">Cần gọi lại</option>
+                    <option value="Không liên hệ được">Không liên hệ được</option>
+                    <option value="Chuyển pháp lý">Chuyển pháp lý</option>
+                  </select>
+                </label>
+                <label>
+                  Ngày hẹn tiếp theo
+                  <input id="collectionNextDate" type="date" />
+                </label>
+                <label>
+                  Ghi chú
+                  <textarea id="collectionNote" rows="4" placeholder="Nhập ghi chú làm việc với đại lý"></textarea>
+                </label>
+                <button class="primary-button" type="submit"><span class="button-icon">✓</span>Cập nhật thu hồi nợ</button>
+              </form>
+
+              <div class="tool-divider"></div>
+
+              <div class="panel-header compact">
+                <h2><span class="heading-icon">▣</span>Công cụ tính toán khoản vay</h2>
+              </div>
+              <form id="paymentMessageForm" class="payment-flow">
+                <div class="payment-steps" aria-label="Quy trình tạo tin nhắn thanh toán">
+                  <span>1. Chọn khoản vay</span>
+                  <span>2. Nhập ngày thanh toán</span>
+                  <span>3. Copy tin nhắn</span>
+                </div>
+
+                <div class="payment-inputs">
+                  <label>
+                    Khoản vay cần thanh toán
+                    <select id="paymentMessageLoan"></select>
+                  </label>
+                  <label>
+                    Ngày thanh toán dự kiến
+                    <input id="paymentExpectedDate" required type="date" />
+                  </label>
+                </div>
+
+                <input id="paymentInterest" type="hidden" />
+
+                <div class="payment-summary" id="paymentSummary">
+                  <div>
+                    <span>Thông tin khoản vay</span>
+                    <strong id="paymentLoanInfo">Chưa chọn khoản vay</strong>
+                  </div>
+                  <div>
+                    <span>Đại lý</span>
+                    <strong id="paymentDealerInfo">-</strong>
+                  </div>
+                  <div>
+                    <span>Ngày giải ngân</span>
+                    <strong id="paymentDisbursementDate">-</strong>
+                  </div>
+                  <div>
+                    <span>Ngày đến hạn dự kiến</span>
+                    <strong id="paymentDueDate">-</strong>
+                  </div>
+                  <div>
+                    <span>Gốc vay</span>
+                    <strong id="paymentPrincipal">-</strong>
+                  </div>
+                  <div>
+                    <span>Lãi suất năm</span>
+                    <strong id="paymentRate">-</strong>
+                  </div>
+                  <div>
+                    <span>Số ngày tính lãi</span>
+                    <strong id="paymentInterestDays">-</strong>
+                  </div>
+                  <div class="payment-total">
+                    <span>Lãi hệ thống tự tính</span>
+                    <strong id="paymentComputedInterest">-</strong>
+                  </div>
+                </div>
+
+                <label>
+                  Nội dung tin nhắn gửi dealer
+                  <textarea id="paymentMessageOutput" rows="8" readonly></textarea>
+                </label>
+                <button class="primary-button copy-payment-button" id="copyPaymentMessage" type="button"><span class="button-icon">⧉</span>Copy tin nhắn thanh toán</button>
+              </form>
+            </section>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="database.config.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
